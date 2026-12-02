@@ -62,5 +62,5 @@ class TabelaSimbolos:
         print("\nTabela de símbolos:")
         print(f"  {'nome':<12}{'tipo':<12}{'linha':<7}escopo")
 
-        for s in self.historico:
-            print(f"  {s.nome:<12}{s.tipo:<12}{s.linha:<7}{s.escopo}")
+        for simbolo in self.historico:
+            print(f"  {simbolo.nome:<12}{simbolo.tipo:<12}{simbolo.linha:<7}{simbolo.escopo}")
