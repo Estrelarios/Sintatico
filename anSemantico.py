@@ -26,8 +26,7 @@ class AnalisadorSemantico:
         # acumula o erro e a análise continua
         self.erros.append(f"Linha {linha}: {msg}")
 
-    @staticmethod
-    def compativel(destino, origem):
+    def compativel(self, destino, origem):
         """Atribuição origem -> destino."""
         # tipos iguais, ou inteiro promovido para real
         return destino == origem or (destino == "reala" and origem == "tuta")
