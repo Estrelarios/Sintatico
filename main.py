@@ -21,7 +21,7 @@ def imprimir_front(erros_lex, erros_sint, avisos_panico):
     for aviso in avisos_panico:
         print(aviso)
 
-    # resultado do sintático
+    # resultado da analise
     if not erros_sint:
         print("\nSUCESSO: Nenhum erro sintático encontrado!")
 
@@ -34,29 +34,31 @@ def imprimir_front(erros_lex, erros_sint, avisos_panico):
 def analisar_arquivo(caminho, mostrar_ast=False):
     """Invoca as etapas de análise e apresenta os resultados. Devolve True se não houve erros."""
 
-    # 1. análises léxica e sintática (o sintático chama o léxico)
+    # 1. análises léxica e sintática (o sintático chama o léxico via tokenizar() )
     raiz, erros_lex, erros_sint, avisos_panico = analisador_sintatico(caminho)
 
+    # 1.1 imprime os erros se houver
     imprimir_front(erros_lex, erros_sint, avisos_panico)
 
-    # com erros a árvore fica incompleta, então para aqui
+    # se tem erros erros a árvore fica incompleta, então para 
     if erros_lex or erros_sint:
         print("\nAnálise semântica não executada: corrija os erros léxicos/sintáticos.")
         return False
 
-    # 2. árvore de derivação -> AST
+    # 2. constrói a AST
     ast = construir_ast(raiz)
 
+    # mostrar ast é um argumento opcional, --ast
     if mostrar_ast:
         print("\nAST:")
         imprimir_ast(ast)
 
     # 3. análise semântica
     semantico = AnalisadorSemantico()
-    ok = semantico.analisar(ast)
+    ok = semantico.analisar(ast) 
 
     # 4. resultados
-    semantico.tabela.imprimir()
+    semantico.tabela.imprimir() # imprime o historico da tabela de simbolos
 
     if ok:
         print("\nSUCESSO: Nenhum erro semântico encontrado!")
@@ -66,7 +68,7 @@ def analisar_arquivo(caminho, mostrar_ast=False):
         for e in semantico.erros:
             print("  -", e)
 
-    return ok
+    return ok # retorna o resultado de toda a analise
 
 
 if __name__ == "__main__":
@@ -74,7 +76,4 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
     # sem argumento usa o teste válido; adicionar --ast para mostrar a AST
-    ok = analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv)
-
-    # código de saída: 0 = sem erros, 1 = com erros
-    sys.exit(0 if ok else 1)
+    analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv)
