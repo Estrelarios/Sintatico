@@ -135,54 +135,54 @@ class AnalisadorSemantico:
 
     # ---------- expressões: devolvem o tipo (ou ERRO) ----------
 
-    def tipo(self, tipo_no):
+    def tipo(self, no_expr):
         # constante: o tipo já vem definido na AST
-        if isinstance(tipo_no, Literal):
-            return tipo_no.tipo
+        if isinstance(no_expr, Literal):
+            return no_expr.tipo
 
         # variável: o tipo vem da tabela de símbolos
-        if isinstance(tipo_no, Var):
-            simbolo = self.usar(tipo_no.nome, tipo_no.linha)
+        if isinstance(no_expr, Var):
+            simbolo = self.usar(no_expr.nome, no_expr.linha)
             return simbolo.tipo if simbolo else ERRO
 
         # operador unário
-        if isinstance(tipo_no, UnOp):
-            tipo = self.tipo(tipo_no.operando)
+        if isinstance(no_expr, UnOp):
+            tipo = self.tipo(no_expr.operando)
             if tipo == ERRO:
                 return ERRO
 
-            if tipo_no.op == "-":
+            if no_expr.op == "-":
                 if tipo in NUMERICOS:
                     return tipo
-                self.erro(tipo_no.linha, f"operador '-' unário exige tuta ou reala, encontrado {tipo}")
+                self.erro(no_expr.linha, f"operador '-' unário exige tuta ou reala, encontrado {tipo}")
 
             else:  # ne
                 if tipo == "bolea":
                     return "bolea"
-                self.erro(tipo_no.linha, f"operador 'ne' exige bolea, encontrado {tipo}")
+                self.erro(no_expr.linha, f"operador 'ne' exige bolea, encontrado {tipo}")
 
             return ERRO
 
         # operador binário
-        if isinstance(tipo_no, BinOp):
-            return self.binop(tipo_no)
+        if isinstance(no_expr, BinOp):
+            return self.binop(no_expr)
 
         return ERRO
 
-    def binop(self, tipo_no):
+    def binop(self, no_expr):
         # primeiro resolve os dois lados
-        te, td = self.tipo(tipo_no.esq), self.tipo(tipo_no.dir)
+        te, td = self.tipo(no_expr.esq), self.tipo(no_expr.dir)
         if ERRO in (te, td):
             return ERRO
 
-        op = tipo_no.op
+        op = no_expr.op
 
         # aritméticos: só números; basta um real para o resultado ser real
         if op in ("+", "-", "*", "/"):
             if te in NUMERICOS and td in NUMERICOS:
                 return "reala" if "reala" in (te, td) else "tuta"
 
-            self.erro(tipo_no.linha, f"operador '{op}' exige operandos numéricos, encontrado {te} e {td}")
+            self.erro(no_expr.linha, f"operador '{op}' exige operandos numéricos, encontrado {te} e {td}")
             return ERRO
 
         # lógicos: só booleanos
@@ -190,7 +190,7 @@ class AnalisadorSemantico:
             if te == td == "bolea":
                 return "bolea"
 
-            self.erro(tipo_no.linha, f"operador '{op}' exige operandos bolea, encontrado {te} e {td}")
+            self.erro(no_expr.linha, f"operador '{op}' exige operandos bolea, encontrado {te} e {td}")
             return ERRO
 
         # relacionais
@@ -205,5 +205,5 @@ class AnalisadorSemantico:
         if ok:
             return "bolea"
 
-        self.erro(tipo_no.linha, f"operador '{op}' não se aplica a {te} e {td}")
+        self.erro(no_expr.linha, f"operador '{op}' não se aplica a {te} e {td}")
         return ERRO
