@@ -5,9 +5,7 @@ Percorre a AST (anAST) com uma TabelaSimbolos e verifica:
   - compatibilidade de tipos em declaração/atribuição (tuta -> reala é permitido);
   - tipos dos operandos de operadores aritméticos, relacionais e lógicos;
   - condições de se/dum/al devem ser bolea;
-  - eniro/elijero exigem variável declarada;
-  - divisão por zero literal;
-Avisos (não impedem a compilação): variável usada sem inicialização, variável nunca usada.
+  - eniro/elijero exigem variável declarada.
 """
 import sys
 
@@ -24,19 +22,10 @@ class AnalisadorSemantico:
     def __init__(self):
         self.tabela = TabelaSimbolos()
         self.erros = []
-        self.avisos = []
 
     # ---- utilidades ----
     def erro(self, linha, msg):
         self.erros.append(f"Linha {linha}: {msg}")
-
-    def aviso(self, linha, msg):
-        self.avisos.append(f"Linha {linha}: {msg}")
-
-    def _sair_escopo(self):
-        for s in self.tabela.sair_escopo():
-            if not s.usada:
-                self.aviso(s.linha, f"variável '{s.nome}' declarada mas nunca usada")
 
     @staticmethod
     def compativel(destino, origem):
@@ -47,7 +36,7 @@ class AnalisadorSemantico:
     def analisar(self, programa):
         self.tabela.entrar_escopo()
         self._comandos(programa.comandos)
-        self._sair_escopo()
+        self.tabela.sair_escopo()
         return not self.erros
 
     def _comandos(self, comandos):
@@ -57,7 +46,7 @@ class AnalisadorSemantico:
     def _bloco(self, bloco):
         self.tabela.entrar_escopo()
         self._comandos(bloco.comandos)
-        self._sair_escopo()
+        self.tabela.sair_escopo()
 
     def _comando(self, c):
         if isinstance(c, Declaracao):
@@ -78,18 +67,14 @@ class AnalisadorSemantico:
             self._condicao(c.cond, "al")
             self._atribuicao(c.atualiza)
             self._bloco(c.bloco)
-            self._sair_escopo()
-        elif isinstance(c, Eniro):
-            s = self._usar(c.nome, c.linha, leitura=False)
-            if s:
-                s.inicializada = True            # o valor lido inicializa a variável
-        elif isinstance(c, Elijero):
-            self._usar(c.nome, c.linha, leitura=True)
+            self.tabela.sair_escopo()
+        elif isinstance(c, (Eniro, Elijero)):
+            self._usar(c.nome, c.linha)
 
     def _declaracao(self, d):
         # a expressão é avaliada antes de declarar: `tuta x = x;` usa um x externo
         tipo_init = self._tipo(d.init) if d.init is not None else None
-        if self.tabela.declarar(d.nome, d.tipo, d.linha, inicializada=d.init is not None) is None:
+        if self.tabela.declarar(d.nome, d.tipo, d.linha) is None:
             ant = self.tabela.buscar(d.nome)
             self.erro(d.linha, f"variável '{d.nome}' já declarada neste escopo (linha {ant.linha})")
             return
@@ -98,10 +83,9 @@ class AnalisadorSemantico:
 
     def _atribuicao(self, a):
         tipo_expr = self._tipo(a.expr)
-        s = self._usar(a.nome, a.linha, leitura=False)
+        s = self._usar(a.nome, a.linha)
         if s is None:
             return
-        s.inicializada = True
         if tipo_expr != ERRO and not self.compativel(s.tipo, tipo_expr):
             self.erro(a.linha, f"não é possível atribuir {tipo_expr} a '{a.nome}' ({s.tipo})")
 
@@ -110,14 +94,10 @@ class AnalisadorSemantico:
         if t not in (ERRO, "bolea"):
             self.erro(expr.linha, f"condição de '{nome}' deve ser bolea, encontrado {t}")
 
-    def _usar(self, nome, linha, leitura):
+    def _usar(self, nome, linha):
         s = self.tabela.buscar(nome)
         if s is None:
             self.erro(linha, f"variável '{nome}' não declarada")
-            return None
-        s.usada = True
-        if leitura and not s.inicializada:
-            self.aviso(linha, f"variável '{nome}' usada sem ter sido inicializada")
         return s
 
     # ---- expressões: devolvem o tipo (ou ERRO) ----
@@ -125,7 +105,7 @@ class AnalisadorSemantico:
         if isinstance(e, Literal):
             return e.tipo
         if isinstance(e, Var):
-            s = self._usar(e.nome, e.linha, leitura=True)
+            s = self._usar(e.nome, e.linha)
             return s.tipo if s else ERRO
         if isinstance(e, UnOp):
             t = self._tipo(e.operando)
@@ -151,10 +131,6 @@ class AnalisadorSemantico:
         op = e.op
         if op in ("+", "-", "*", "/"):
             if te in NUMERICOS and td in NUMERICOS:
-                if op == "/" and isinstance(e.dir, Literal) and e.dir.tipo in NUMERICOS \
-                        and float(e.dir.valor) == 0:
-                    self.erro(e.linha, "divisão por zero")
-                    return ERRO
                 return "reala" if "reala" in (te, td) else "tuta"
             self.erro(e.linha, f"operador '{op}' exige operandos numéricos, encontrado {te} e {td}")
             return ERRO
@@ -189,10 +165,6 @@ def analisar_arquivo(caminho, mostrar_ast=False):
     ok = sem.analisar(ast)
 
     sem.tabela.imprimir()
-    if sem.avisos:
-        print(f"\n{len(sem.avisos)} aviso(s):")
-        for a in sem.avisos:
-            print("  -", a)
     if ok:
         print("\nSUCESSO: Nenhum erro semântico encontrado!")
     else:

@@ -8,8 +8,6 @@ class Simbolo:
     tipo: str
     linha: int
     escopo: int                 # nível de aninhamento (0 = bloco de precipa)
-    inicializada: bool = False
-    usada: bool = False
 
 
 class TabelaSimbolos:
@@ -25,14 +23,14 @@ class TabelaSimbolos:
         self._escopos.append({})
 
     def sair_escopo(self):
-        """Fecha o escopo e devolve os símbolos que ele continha."""
-        return list(self._escopos.pop().values())
+        """Fecha o escopo atual, descartando seus símbolos."""
+        self._escopos.pop()
 
-    def declarar(self, nome, tipo, linha, inicializada=False):
+    def declarar(self, nome, tipo, linha):
         """Retorna o Simbolo criado, ou None se já existe no escopo atual."""
         if nome in self._escopos[-1]:
             return None
-        simbolo = Simbolo(nome, tipo, linha, self.nivel, inicializada)
+        simbolo = Simbolo(nome, tipo, linha, self.nivel)
         self._escopos[-1][nome] = simbolo
         self.historico.append(simbolo)
         return simbolo
@@ -46,7 +44,6 @@ class TabelaSimbolos:
 
     def imprimir(self):
         print("\nTabela de símbolos:")
-        print(f"  {'nome':<12}{'tipo':<12}{'linha':<7}{'escopo':<8}{'init':<6}usada")
+        print(f"  {'nome':<12}{'tipo':<12}{'linha':<7}escopo")
         for s in self.historico:
-            print(f"  {s.nome:<12}{s.tipo:<12}{s.linha:<7}{s.escopo:<8}"
-                  f"{'sim' if s.inicializada else 'não':<6}{'sim' if s.usada else 'não'}")
+            print(f"  {s.nome:<12}{s.tipo:<12}{s.linha:<7}{s.escopo}")

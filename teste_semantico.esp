@@ -11,7 +11,6 @@ precipa() {
     y = 3;                   // nao declarada
     x = vere;                // bolea -> tuta
     b = x + c;               // operandos invalidos
-    r = x / 0;               // divisao por zero
     b = ne x;                // ne em tuta
     b = x < 10 e r;          // e com reala
 
@@ -22,9 +21,6 @@ precipa() {
     dum (x + 1) {            // condicao nao bolea
         tuta x = 3;          // ok: escopo interno (sombreia)
     }
-
-    tuta nao_init;
-    elijero(nao_init);       // aviso: sem inicializacao
 
     al (tuta t = 0; t < 10; t = t + 1) {
         elijero(t);
