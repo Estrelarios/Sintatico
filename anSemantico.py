@@ -7,11 +7,8 @@ Percorre a AST (anAST) com uma TabelaSimbolos e verifica:
   - condições de se/dum/al devem ser bolea;
   - eniro/elijero exigem variável declarada.
 """
-import sys
-
-from anSintatico import analisador_sintatico
-from anAST import (construir_ast, imprimir_ast, Programa, Bloco, Declaracao, Atribuicao,
-                   Se, Dum, Al, Eniro, Elijero, BinOp, UnOp, Literal, Var)
+from anAST import (Declaracao, Atribuicao, Se, Dum, Al, Eniro, Elijero,
+                   BinOp, UnOp, Literal, Var)
 from tabelaSimbolos import TabelaSimbolos
 
 NUMERICOS = ("tuta", "reala")
@@ -148,32 +145,3 @@ class AnalisadorSemantico:
             return "bolea"
         self.erro(e.linha, f"operador '{op}' não se aplica a {te} e {td}")
         return ERRO
-
-
-def analisar_arquivo(caminho, mostrar_ast=False):
-    raiz, erros_lex, erros_sint = analisador_sintatico(caminho)
-    if erros_lex or erros_sint:
-        print("\nAnálise semântica não executada: corrija os erros léxicos/sintáticos.")
-        return False
-
-    ast = construir_ast(raiz)
-    if mostrar_ast:
-        print("\nAST:")
-        imprimir_ast(ast)
-
-    sem = AnalisadorSemantico()
-    ok = sem.analisar(ast)
-
-    sem.tabela.imprimir()
-    if ok:
-        print("\nSUCESSO: Nenhum erro semântico encontrado!")
-    else:
-        print(f"\nFALHA: {len(sem.erros)} erro(s) semântico(s):")
-        for e in sem.erros:
-            print("  -", e)
-    return ok
-
-
-if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv)
