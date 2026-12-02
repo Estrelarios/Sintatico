@@ -34,15 +34,12 @@ def analisador_sintatico(caminho_fonte):
     # for token in tokens:
     #     print(f"  {token.tipo}: {token.lexema}")
     
-    if erros_lex:
-        print("Erros Léxicos:")
-        for err in erros_lex: print(f"  Linha {err.linha}: {err.erro}")
-    
     raiz = No("PROGRAMA")
     # a pilha guarda pares (simbolo, no) para montar a árvore durante a análise
     pilha = [("$", None), ("PROGRAMA", raiz)]
     index = 0
     erros_sintaticos = []
+    avisos_panico = []
     primitivas_encontradas = set() 
     
     while len(pilha) > 0:
@@ -82,7 +79,7 @@ def analisador_sintatico(caminho_fonte):
                 erros_sintaticos.append(f"Linha {token_atual.linha}: Inesperado '{token_atual.lexema}' lendo regra '{topo}'")
                 
                 follow_topo = FOLLOWS.get(topo, [";", "}"])
-                print(f"   -> Modo Pânico: Ignorando tokens até encontrar {follow_topo}")
+                avisos_panico.append(f"   -> Modo Pânico: Ignorando tokens até encontrar {follow_topo}")
                 
                 while chave not in follow_topo and chave != "$":
                     index += 1
@@ -91,13 +88,6 @@ def analisador_sintatico(caminho_fonte):
                     chave = get_chave(token_atual)
                 
                 pilha.pop()
-
-    if not erros_sintaticos:
-        print("\nSUCESSO: Nenhum erro sintático encontrado!")
-    else:
-        print(f"\nFALHA: {len(erros_sintaticos)} erro(s) sintático(s):")
-        for err in erros_sintaticos:
-            print("  -", err)
 
     # Testa se todas as primitivas foram encontradas no código compilado
 
@@ -114,7 +104,7 @@ def analisador_sintatico(caminho_fonte):
     #     for p in primitivas_ausentes:
     #         print("  -", p)
 
-    return raiz, erros_lex, erros_sintaticos
+    return raiz, erros_lex, erros_sintaticos, avisos_panico
 
 if __name__ == "__main__":
     # Crie um arquivo de teste "codigo_teste.txt" para rodar

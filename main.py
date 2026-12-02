@@ -9,9 +9,28 @@ from anAST import construir_ast, imprimir_ast
 from anSemantico import AnalisadorSemantico
 
 
+def _imprimir_front(erros_lex, erros_sint, avisos_panico):
+    """Apresenta os resultados das análises léxica e sintática."""
+    if erros_lex:
+        print("Erros Léxicos:")
+        for err in erros_lex:
+            print(f"  Linha {err.linha}: {err.erro}")
+
+    for aviso in avisos_panico:
+        print(aviso)
+
+    if not erros_sint:
+        print("\nSUCESSO: Nenhum erro sintático encontrado!")
+    else:
+        print(f"\nFALHA: {len(erros_sint)} erro(s) sintático(s):")
+        for err in erros_sint:
+            print("  -", err)
+
+
 def analisar_arquivo(caminho, mostrar_ast=False):
     """Invoca as etapas de análise e apresenta os resultados. Devolve True se não houve erros."""
-    raiz, erros_lex, erros_sint = analisador_sintatico(caminho)
+    raiz, erros_lex, erros_sint, avisos_panico = analisador_sintatico(caminho)
+    _imprimir_front(erros_lex, erros_sint, avisos_panico)
     if erros_lex or erros_sint:
         print("\nAnálise semântica não executada: corrija os erros léxicos/sintáticos.")
         return False
