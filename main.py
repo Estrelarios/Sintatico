@@ -9,18 +9,22 @@ from anAST import construir_ast, imprimir_ast
 from anSemantico import AnalisadorSemantico
 
 
-def _imprimir_front(erros_lex, erros_sint, avisos_panico):
+def imprimir_front(erros_lex, erros_sint, avisos_panico):
     """Apresenta os resultados das análises léxica e sintática."""
+    # erros léxicos
     if erros_lex:
         print("Erros Léxicos:")
         for err in erros_lex:
             print(f"  Linha {err.linha}: {err.erro}")
 
+    # recuperações feitas pelo sintático (modo pânico)
     for aviso in avisos_panico:
         print(aviso)
 
+    # resultado do sintático
     if not erros_sint:
         print("\nSUCESSO: Nenhum erro sintático encontrado!")
+
     else:
         print(f"\nFALHA: {len(erros_sint)} erro(s) sintático(s):")
         for err in erros_sint:
@@ -29,31 +33,48 @@ def _imprimir_front(erros_lex, erros_sint, avisos_panico):
 
 def analisar_arquivo(caminho, mostrar_ast=False):
     """Invoca as etapas de análise e apresenta os resultados. Devolve True se não houve erros."""
+
+    # 1. análises léxica e sintática (o sintático chama o léxico)
     raiz, erros_lex, erros_sint, avisos_panico = analisador_sintatico(caminho)
-    _imprimir_front(erros_lex, erros_sint, avisos_panico)
+
+    imprimir_front(erros_lex, erros_sint, avisos_panico)
+
+    # com erros a árvore fica incompleta, então para aqui
     if erros_lex or erros_sint:
         print("\nAnálise semântica não executada: corrija os erros léxicos/sintáticos.")
         return False
 
+    # 2. árvore de derivação -> AST
     ast = construir_ast(raiz)
+
     if mostrar_ast:
         print("\nAST:")
         imprimir_ast(ast)
 
-    sem = AnalisadorSemantico()
-    ok = sem.analisar(ast)
+    # 3. análise semântica
+    semantico = AnalisadorSemantico()
+    ok = semantico.analisar(ast)
 
-    sem.tabela.imprimir()
+    # 4. resultados
+    semantico.tabela.imprimir()
+
     if ok:
         print("\nSUCESSO: Nenhum erro semântico encontrado!")
+
     else:
-        print(f"\nFALHA: {len(sem.erros)} erro(s) semântico(s):")
-        for e in sem.erros:
+        print(f"\nFALHA: {len(semantico.erros)} erro(s) semântico(s):")
+        for e in semantico.erros:
             print("  -", e)
+
     return ok
 
 
 if __name__ == "__main__":
+    # separa o caminho do arquivo das opções (começadas por --)
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+
+    # sem argumento usa o teste válido; adicionar --ast para mostrar a AST
     ok = analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv)
+
+    # código de saída: 0 = sem erros, 1 = com erros
     sys.exit(0 if ok else 1)

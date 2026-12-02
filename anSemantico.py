@@ -20,128 +20,186 @@ class AnalisadorSemantico:
         self.tabela = TabelaSimbolos()
         self.erros = []
 
-    # ---- utilidades ----
+    # ---------- utilidades ----------
+
     def erro(self, linha, msg):
+        # acumula o erro e a análise continua
         self.erros.append(f"Linha {linha}: {msg}")
 
     @staticmethod
     def compativel(destino, origem):
         """Atribuição origem -> destino."""
+        # tipos iguais, ou inteiro promovido para real
         return destino == origem or (destino == "reala" and origem == "tuta")
 
-    # ---- comandos ----
+    # ---------- comandos ----------
+
     def analisar(self, programa):
+        """Ponto de entrada: devolve True se não houver erros semânticos."""
+        # escopo principal (bloco do precipa)
         self.tabela.entrar_escopo()
-        self._comandos(programa.comandos)
+        self.comandos(programa.comandos)
         self.tabela.sair_escopo()
+
         return not self.erros
 
-    def _comandos(self, comandos):
+    def comandos(self, comandos):
         for c in comandos:
-            self._comando(c)
+            self.comando(c)
 
-    def _bloco(self, bloco):
+    def bloco(self, bloco):
+        # cada bloco tem o seu próprio escopo
         self.tabela.entrar_escopo()
-        self._comandos(bloco.comandos)
+        self.comandos(bloco.comandos)
         self.tabela.sair_escopo()
 
-    def _comando(self, c):
+    def comando(self, c):
+        # escolhe a verificação pelo tipo do nó da AST
+
         if isinstance(c, Declaracao):
-            self._declaracao(c)
+            self.declaracao(c)
+
         elif isinstance(c, Atribuicao):
-            self._atribuicao(c)
+            self.atribuicao(c)
+
         elif isinstance(c, Se):
-            self._condicao(c.cond, "se")
-            self._bloco(c.bloco)
+            self.condicao(c.cond, "se")
+            self.bloco(c.bloco)
+
             if c.senao:
-                self._bloco(c.senao)
+                self.bloco(c.senao)
+
         elif isinstance(c, Dum):
-            self._condicao(c.cond, "dum")
-            self._bloco(c.bloco)
+            self.condicao(c.cond, "dum")
+            self.bloco(c.bloco)
+
         elif isinstance(c, Al):
             self.tabela.entrar_escopo()          # escopo da variável do init
-            self._comando(c.init)
-            self._condicao(c.cond, "al")
-            self._atribuicao(c.atualiza)
-            self._bloco(c.bloco)
-            self.tabela.sair_escopo()
-        elif isinstance(c, (Eniro, Elijero)):
-            self._usar(c.nome, c.linha)
 
-    def _declaracao(self, d):
+            self.comando(c.init)
+            self.condicao(c.cond, "al")
+            self.atribuicao(c.atualiza)
+            self.bloco(c.bloco)
+
+            self.tabela.sair_escopo()
+
+        elif isinstance(c, (Eniro, Elijero)):
+            # entrada e saída só exigem que a variável exista
+            self.usar(c.nome, c.linha)
+
+    def declaracao(self, d):
         # a expressão é avaliada antes de declarar: `tuta x = x;` usa um x externo
-        tipo_init = self._tipo(d.init) if d.init is not None else None
+        tipo_init = self.tipo(d.init) if d.init is not None else None
+
+        # 1. o nome não pode se repetir no mesmo escopo
         if self.tabela.declarar(d.nome, d.tipo, d.linha) is None:
             ant = self.tabela.buscar(d.nome)
             self.erro(d.linha, f"variável '{d.nome}' já declarada neste escopo (linha {ant.linha})")
             return
+
+        # 2. o valor inicial precisa ser compatível com o tipo declarado
         if tipo_init is not None and tipo_init != ERRO and not self.compativel(d.tipo, tipo_init):
             self.erro(d.linha, f"não é possível inicializar '{d.nome}' ({d.tipo}) com valor {tipo_init}")
 
-    def _atribuicao(self, a):
-        tipo_expr = self._tipo(a.expr)
-        s = self._usar(a.nome, a.linha)
+    def atribuicao(self, a):
+        tipo_expr = self.tipo(a.expr)
+
+        # 1. a variável precisa ter sido declarada
+        s = self.usar(a.nome, a.linha)
         if s is None:
             return
+
+        # 2. o valor precisa ser compatível com o tipo da variável
         if tipo_expr != ERRO and not self.compativel(s.tipo, tipo_expr):
             self.erro(a.linha, f"não é possível atribuir {tipo_expr} a '{a.nome}' ({s.tipo})")
 
-    def _condicao(self, expr, nome):
-        t = self._tipo(expr)
+    def condicao(self, expr, nome):
+        # condições de se, dum e al devem ser booleanas
+        t = self.tipo(expr)
+
         if t not in (ERRO, "bolea"):
             self.erro(expr.linha, f"condição de '{nome}' deve ser bolea, encontrado {t}")
 
-    def _usar(self, nome, linha):
+    def usar(self, nome, linha):
+        # declaração antes do uso: devolve o Simbolo, ou None se não existir
         s = self.tabela.buscar(nome)
+
         if s is None:
             self.erro(linha, f"variável '{nome}' não declarada")
+
         return s
 
-    # ---- expressões: devolvem o tipo (ou ERRO) ----
-    def _tipo(self, e):
+    # ---------- expressões: devolvem o tipo (ou ERRO) ----------
+
+    def tipo(self, e):
+        # constante: o tipo já vem definido na AST
         if isinstance(e, Literal):
             return e.tipo
+
+        # variável: o tipo vem da tabela de símbolos
         if isinstance(e, Var):
-            s = self._usar(e.nome, e.linha)
+            s = self.usar(e.nome, e.linha)
             return s.tipo if s else ERRO
+
+        # operador unário
         if isinstance(e, UnOp):
-            t = self._tipo(e.operando)
+            t = self.tipo(e.operando)
             if t == ERRO:
                 return ERRO
+
             if e.op == "-":
                 if t in NUMERICOS:
                     return t
                 self.erro(e.linha, f"operador '-' unário exige tuta ou reala, encontrado {t}")
+
             else:  # ne
                 if t == "bolea":
                     return "bolea"
                 self.erro(e.linha, f"operador 'ne' exige bolea, encontrado {t}")
+
             return ERRO
+
+        # operador binário
         if isinstance(e, BinOp):
-            return self._binop(e)
+            return self.binop(e)
+
         return ERRO
 
-    def _binop(self, e):
-        te, td = self._tipo(e.esq), self._tipo(e.dir)
+    def binop(self, e):
+        # primeiro resolve os dois lados
+        te, td = self.tipo(e.esq), self.tipo(e.dir)
         if ERRO in (te, td):
             return ERRO
+
         op = e.op
+
+        # aritméticos: só números; basta um real para o resultado ser real
         if op in ("+", "-", "*", "/"):
             if te in NUMERICOS and td in NUMERICOS:
                 return "reala" if "reala" in (te, td) else "tuta"
+
             self.erro(e.linha, f"operador '{op}' exige operandos numéricos, encontrado {te} e {td}")
             return ERRO
+
+        # lógicos: só booleanos
         if op in ("e", "au"):
             if te == td == "bolea":
                 return "bolea"
+
             self.erro(e.linha, f"operador '{op}' exige operandos bolea, encontrado {te} e {td}")
             return ERRO
+
         # relacionais
         if op in ("==", "!="):
+            # igualdade: dois números ou dois valores do mesmo tipo
             ok = (te in NUMERICOS and td in NUMERICOS) or te == td
+
         else:  # > <
+            # ordem: dois números ou dois caracteres
             ok = (te in NUMERICOS and td in NUMERICOS) or te == td == "karaktero"
+
         if ok:
             return "bolea"
+
         self.erro(e.linha, f"operador '{op}' não se aplica a {te} e {td}")
         return ERRO
