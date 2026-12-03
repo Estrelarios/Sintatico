@@ -65,9 +65,6 @@ class GeradorTAC:
     def declarar(self, nome, tipo, linha):
         """
         Registra a variável e devolve o nome que ela terá no TAC.
-
-        O TAC não tem escopos, então alguns nomes ganham um sufixo. O ponto não é aceito
-        nos identificadores da Esperanta, logo o nome novo nunca colide com um do programa.
         """
         endereco = nome
 
@@ -113,6 +110,7 @@ class GeradorTAC:
 
     def comando(self, c):
         # escolhe a geração pelo tipo do nó da AST
+        # comando -> declaracao | atribuicao | se | dum | al | eniro | elijero
 
         if isinstance(c, Declaracao):
             self.declaracao(c)
