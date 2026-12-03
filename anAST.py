@@ -5,7 +5,10 @@ from typing import List, Optional, Union
 
 # nós que podem aparecer onde se espera uma expressão
 # (entre aspas porque as classes são definidas mais abaixo)
-Expressao = Union["BinOp", "UnOp", "Literal", "Var"]
+Expressao = Union["BinOp", "UnOp", "Literal", "Var"] # cuidar com "expressao" da gramatica 
+
+# nós que representam um comando
+Comando = Union["Declaracao", "Atribuicao", "Se", "Dum", "Al", "Eniro", "Elijero"]
 
 
 # ---------- nós da estrutura do programa ----------
@@ -13,14 +16,14 @@ Expressao = Union["BinOp", "UnOp", "Literal", "Var"]
 # raiz da árvore: o conteúdo de precipa() { ... }
 @dataclass  # dataclass evita ter q ficar criando init pra tudo, tipo uma struct do C pra usar com classe pelo q entendi
 class Programa:
-    comandos: List["object"]
+    comandos: List[Comando]
     linha: int = 0
 
 
 # trecho entre chaves, que abre um escopo próprio
 @dataclass
 class Bloco:
-    comandos: List["object"]
+    comandos: List[Comando]
     linha: int = 0
 
 
@@ -63,9 +66,9 @@ class Dum:
 # al (init; cond; atualiza) { }
 @dataclass
 class Al:
-    init: "object"          # Declaracao ou Atribuicao
+    init: Union["Declaracao", "Atribuicao"]
     cond: Expressao
-    atualiza: "object"      # Atribuicao
+    atualiza: "Atribuicao"
     bloco: Bloco
     linha: int = 0
 
