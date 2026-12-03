@@ -1,9 +1,11 @@
 from dataclasses import dataclass
-from typing import List, Optional
-
-
+from typing import List, Optional, Union
 
 # Aqui cada dataclass representa um tipo de nó da AST
+
+# nós que podem aparecer onde se espera uma expressão
+# (entre aspas porque as classes são definidas mais abaixo)
+Expressao = Union["BinOp", "UnOp", "Literal", "Var"]
 
 
 # ---------- nós da estrutura do programa ----------
@@ -29,7 +31,7 @@ class Bloco:
 class Declaracao:
     tipo: str
     nome: str
-    init: Optional["object"]
+    init: Optional[Expressao]
     linha: int = 0
 
 
@@ -37,14 +39,14 @@ class Declaracao:
 @dataclass
 class Atribuicao:
     nome: str
-    expr: "object"
+    expr: Expressao
     linha: int = 0
 
 
 # se (cond) { } se ne { }  (senao é None quando não há "se ne")
 @dataclass
 class Se:
-    cond: "object"
+    cond: Expressao
     bloco: Bloco
     senao: Optional[Bloco]
     linha: int = 0
@@ -53,7 +55,7 @@ class Se:
 # dum (cond) { }
 @dataclass
 class Dum:
-    cond: "object"
+    cond: Expressao
     bloco: Bloco
     linha: int = 0
 
@@ -62,7 +64,7 @@ class Dum:
 @dataclass
 class Al:
     init: "object"          # Declaracao ou Atribuicao
-    cond: "object"
+    cond: Expressao
     atualiza: "object"      # Atribuicao
     bloco: Bloco
     linha: int = 0
@@ -88,8 +90,8 @@ class Elijero:
 @dataclass
 class BinOp:
     op: str
-    esq: "object"
-    dir: "object"
+    esq: Expressao
+    dir: Expressao
     linha: int = 0
 
 
@@ -97,7 +99,7 @@ class BinOp:
 @dataclass
 class UnOp:
     op: str                 # '-' ou 'ne'
-    operando: "object"
+    operando: Expressao
     linha: int = 0
 
 
