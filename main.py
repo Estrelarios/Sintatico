@@ -1,11 +1,12 @@
 """
-Uso: python main.py [arquivo.esp] [--ast]
+Uso: python main.py [arquivo.esp] [saida.txt] [--ast]
 """
 import sys
 
 from anSintatico import analisador_sintatico
 from anAST import construir_ast, imprimir_ast
 from anSemantico import AnalisadorSemantico
+from gerador_tac import GeradorTAC
 
 
 def imprimir_front(erros_lex, erros_sint, avisos_panico):
@@ -32,8 +33,8 @@ def imprimir_front(erros_lex, erros_sint, avisos_panico):
             print("  -", err)
 
 
-def analisar_arquivo(caminho, mostrar_ast=False):
-    """Invoca as etapas de análise e apresenta os resultados. Devolve True se não houve erros."""
+def analisar_arquivo(caminho, mostrar_ast=False, saida="output/codigo_tac.txt"):
+    """Invoca as etapas de análise, gera o TAC e apresenta os resultados. Devolve True se não houve erros."""
     
 
     # 1. análises léxica e sintática (o sintático chama o léxico via tokenizar() )
@@ -65,6 +66,13 @@ def analisar_arquivo(caminho, mostrar_ast=False):
     if ok:
         print("\nSUCESSO: Nenhum erro semântico encontrado!")
 
+        # 5. geração do código de três endereços (só chega aqui sem nenhum erro)
+        gerador = GeradorTAC()
+        gerador.gerar(ast)
+        gerador.imprimir()
+        gerador.salvar(saida)
+        print(f"\nTAC salvo em {saida}")
+
     else:
         print(f"\nFALHA: {len(semantico.erros)} erro(s) semântico(s):")
         for e in semantico.erros:
@@ -78,4 +86,5 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
     # sem argumento usa o teste válido; adicionar --ast para mostrar a AST
-    analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv)
+    analisar_arquivo(args[0] if args else "teste_valido.esp", "--ast" in sys.argv,
+                     args[1] if len(args) > 1 else "output/codigo_tac.txt")

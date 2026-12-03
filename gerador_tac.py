@@ -1,19 +1,14 @@
 """
 Gerador de Código de Três Endereços (TAC) a partir da AST.
 
-Como utilizar: python gerador_tac.py [arquivo.esp] [saida.txt]
+É chamado pela main.py, depois que o semântico termina sem erros.
 
 """
 import os
-import sys
 
-from anSintatico import analisador_sintatico
-from anAST import (construir_ast, Declaracao, Atribuicao, Se, Dum, Al, Eniro, Elijero,
+from anAST import (Declaracao, Atribuicao, Se, Dum, Al, Eniro, Elijero,
                    BinOp, UnOp, Literal, Var)
-from anSemantico import AnalisadorSemantico
 from tabelaSimbolos import TabelaSimbolos
-
-from main import imprimir_front
 
 # conversap de operadores da Esperanta que mudam no TAC 
 OPERADORES_TAC = {"e": "&&", "au": "||", "ne": "!"}
@@ -23,6 +18,31 @@ RELACIONAIS = ("==", "!=", ">", "<")
 
 # nomes que a VM interpreta como constantes, e não como variáveis
 NOMES_DA_VM = ("true", "false", "VERDADEIRO", "FALSO")
+
+"""
+Conversões gramaticais necessárias pra VM:
+
+- aspas simples -> aspas duplas (karaktero)
+- vere / malvere -> true / false (bolea)
+- e / au / ne -> && / || / !
+- eniro -> read
+- elijero -> print
+- declarar ou atribuir um float (reala) com valor inteiro (tuta) -> inttofloat
+"""
+
+
+def literalTac(literal):
+    """Escreve uma constante da Esperanta no formato do TAC."""
+    
+    if literal.tipo == "bolea":
+        return "true" if literal.valor == "vere" else "false"
+
+    # caractere: a VM só reconhece texto entre aspas duplas
+    if literal.tipo == "karaktero":
+        return f'"{literal.valor[1:-1]}"'
+
+    return literal.valor        # números não mudam
+
 
 class GeradorTAC:
     
@@ -53,12 +73,22 @@ class GeradorTAC:
 
     def converter(self, endereco, origem, destino):
         """Adiciona inttofloat quando um tuta é usado onde se espera um reala."""
+        # reala x = 10;
+
         if origem == "tuta" and destino == "reala":
             temp = self.novoTemporario()
             self.novaLinha(f"{temp} = inttofloat({endereco})")
             return temp
 
         return endereco
+
+
+
+    """
+
+    Daqui pra baixo segue basicamente a mesma sequencia do semantico
+    
+    """
 
     # ---------- variáveis ----------
 
@@ -265,7 +295,7 @@ class GeradorTAC:
             print(instrucao if instrucao.endswith(":") else f"    {instrucao}")
 
     def salvar(self, caminho):
-        """Grava o TAC em um arquivo, para ser colado ou carregado na VM."""
+    
         pasta = os.path.dirname(caminho)
 
         if pasta:
@@ -273,51 +303,3 @@ class GeradorTAC:
 
         with open(caminho, "w", encoding="utf-8") as arquivo:
             arquivo.write("".join(f"{instrucao}\n" for instrucao in self.instrucoes))
-
-
-def literalTac(literal):
-    """Escreve uma constante da Esperanta no formato do TAC."""
-    if literal.tipo == "bolea":
-        return "true" if literal.valor == "vere" else "false"
-
-    # caractere: a VM só reconhece texto entre aspas duplas
-    if literal.tipo == "karaktero":
-        return f'"{literal.valor[1:-1]}"'
-
-    return literal.valor        # números não mudam
-
-
-def gerarArquivo(caminho, saida):
-    """Roda o front end e, se não houver erros, gera, imprime e salva o TAC."""
-    raiz, errosLex, errosSint, avisosPanico = analisador_sintatico(caminho)
-    imprimir_front(errosLex, errosSint, avisosPanico)
-
-    if errosLex or errosSint:
-        print("\nTAC não gerado: corrija os erros léxicos/sintáticos.")
-        return False
-
-    ast = construir_ast(raiz)
-    semantico = AnalisadorSemantico()
-
-    if not semantico.analisar(ast):
-        print(f"\nFALHA: {len(semantico.erros)} erro(s) semântico(s):")
-        for erro in semantico.erros:
-            print("  -", erro)
-
-        print("\nTAC não gerado: corrija os erros semânticos.")
-        return False
-
-    gerador = GeradorTAC()
-    gerador.gerar(ast)
-    gerador.imprimir()
-    gerador.salvar(saida)
-
-    print(f"\nTAC salvo em {saida}")
-    return True
-
-
-if __name__ == "__main__":
-    args = sys.argv[1:]
-
-    gerarArquivo(args[0] if args else "teste_valido.esp",
-                  args[1] if len(args) > 1 else "output/codigo_tac.txt")
