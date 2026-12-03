@@ -8,7 +8,6 @@ Percorre a AST (anAST) com uma TabelaSimbolos e verifica as regras:
   4 - condições de se/dum/al devem ser bolea (if, else, for)
   5 - eniro/elijero exigem variável declarada
 
-Avisos (não impedem a compilação): variável usada sem inicialização, variável nunca usada.
 
 
 """
@@ -39,7 +38,7 @@ class AnalisadorSemantico:
     # ---------- comandos ----------
 
     def analisar(self, programa):
-        """Ponto de entrada: devolve True se não houver erros semânticos."""
+        # devolve True se não houver erros semânticos.
         # escopo principal (bloco do precipa)
         self.tabela.entrar_escopo()
         self.comandos(programa.comandos)

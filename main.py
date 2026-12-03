@@ -1,5 +1,4 @@
-"""Ponto de entrada do front end da linguagem Esperanta.
-
+"""
 Uso: python main.py [arquivo.esp] [--ast]
 """
 import sys
@@ -10,7 +9,9 @@ from anSemantico import AnalisadorSemantico
 
 
 def imprimir_front(erros_lex, erros_sint, avisos_panico):
-    """Apresenta os resultados das análises léxica e sintática."""
+    """ Printa os resultados das análises léxica e sintática."""
+
+
     # erros léxicos
     if erros_lex:
         print("Erros Léxicos:")
@@ -33,6 +34,7 @@ def imprimir_front(erros_lex, erros_sint, avisos_panico):
 
 def analisar_arquivo(caminho, mostrar_ast=False):
     """Invoca as etapas de análise e apresenta os resultados. Devolve True se não houve erros."""
+    
 
     # 1. análises léxica e sintática (o sintático chama o léxico via tokenizar() )
     raiz, erros_lex, erros_sint, avisos_panico = analisador_sintatico(caminho)
