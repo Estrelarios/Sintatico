@@ -1,17 +1,8 @@
 """
 Gerador de Código de Três Endereços (TAC) a partir da AST.
 
-Uso: python gerador_tac.py [arquivo.esp] [saida.txt]
+Como utilizar: python gerador_tac.py [arquivo.esp] [saida.txt]
 
-Segue a notação do material da disciplina. O que o material não cobre segue o que a Berti VM aceita:
-
-  eniro(x)        -> read x
-  elijero(x)      -> print x
-  vere / malvere  -> true / false
-  'c'             -> "c"
-  e / au / ne     -> && / || / !
-
-Regra de conversão adotada: a única conversão da linguagem é tuta -> reala (inttofloat).
 """
 import os
 import sys
@@ -21,9 +12,10 @@ from anAST import (construir_ast, Declaracao, Atribuicao, Se, Dum, Al, Eniro, El
                    BinOp, UnOp, Literal, Var)
 from anSemantico import AnalisadorSemantico
 from tabelaSimbolos import TabelaSimbolos
+
 from main import imprimir_front
 
-# operadores da Esperanta que mudam de escrita no TAC (os demais são iguais)
+# conversap de operadores da Esperanta que mudam no TAC 
 OPERADORES_TAC = {"e": "&&", "au": "||", "ne": "!"}
 
 ARITMETICOS = ("+", "-", "*", "/")
@@ -32,13 +24,9 @@ RELACIONAIS = ("==", "!=", ">", "<")
 # nomes que a VM interpreta como constantes, e não como variáveis
 NOMES_DA_VM = ("true", "false", "VERDADEIRO", "FALSO")
 
-
 class GeradorTAC:
-    """
-    Percorre a AST e acumula as instruções TAC.
-
-    Espera um programa que já passou pela análise semântica, por isso não verifica erros.
-    """
+    
+    # Percorre a AST acumulando as instruções TAC.
 
     def __init__(self):
         self.instrucoes = []
@@ -49,7 +37,7 @@ class GeradorTAC:
 
     # ---------- utilidades ----------
 
-    def emitir(self, instrucao):
+    def novaLinha(self, instrucao):
         self.instrucoes.append(instrucao)
 
     def novo_temporario(self):
@@ -60,14 +48,14 @@ class GeradorTAC:
         self.rotulos += 1
         return f"L{self.rotulos}"
 
-    def emitir_rotulo(self, rotulo):
-        self.emitir(f"{rotulo}:")
+    def novaLinhaRotulo(self, rotulo):
+        self.novaLinha(f"{rotulo}:")
 
     def converter(self, endereco, origem, destino):
-        """Emite inttofloat quando um tuta é usado onde se espera um reala."""
+        """Adiciona inttofloat quando um tuta é usado onde se espera um reala."""
         if origem == "tuta" and destino == "reala":
             temp = self.novo_temporario()
-            self.emitir(f"{temp} = inttofloat({endereco})")
+            self.novaLinha(f"{temp} = inttofloat({endereco})")
             return temp
 
         return endereco
@@ -142,10 +130,10 @@ class GeradorTAC:
             self.al(c)
 
         elif isinstance(c, Eniro):
-            self.emitir(f"read {self.variavel(c.nome)[0]}")
+            self.novaLinha(f"read {self.variavel(c.nome)[0]}")
 
         elif isinstance(c, Elijero):
-            self.emitir(f"print {self.variavel(c.nome)[0]}")
+            self.novaLinha(f"print {self.variavel(c.nome)[0]}")
 
         else:
             raise ValueError(f"comando não suportado: {type(c).__name__}")
@@ -158,26 +146,26 @@ class GeradorTAC:
 
         # declaração sem valor não gera instrução
         if valor is not None:
-            self.emitir(f"{endereco} = {self.converter(valor[0], valor[1], d.tipo)}")
+            self.novaLinha(f"{endereco} = {self.converter(valor[0], valor[1], d.tipo)}")
 
     def atribuicao(self, a):
         valor, tipo_valor = self.expressao(a.expr)
         endereco, tipo_destino = self.variavel(a.nome)
 
-        self.emitir(f"{endereco} = {self.converter(valor, tipo_valor, tipo_destino)}")
+        self.novaLinha(f"{endereco} = {self.converter(valor, tipo_valor, tipo_destino)}")
 
     def desviar_se_falso(self, cond, rotulo):
-        """Emite o salto para o rótulo quando a condição for falsa."""
+        """Adiciona o salto para o rótulo quando a condição for falsa."""
 
         # comparação vai direto no desvio: ifFalse x relop y goto L
         if isinstance(cond, BinOp) and cond.op in RELACIONAIS:
             esq, direita, _ = self.operandos(cond)
-            self.emitir(f"ifFalse {esq} {cond.op} {direita} goto {rotulo}")
+            self.novaLinha(f"ifFalse {esq} {cond.op} {direita} goto {rotulo}")
 
         # demais condições (variável, constante, e, au, ne): ifFalse x goto L
         else:
             valor, _ = self.expressao(cond)
-            self.emitir(f"ifFalse {valor} goto {rotulo}")
+            self.novaLinha(f"ifFalse {valor} goto {rotulo}")
 
     def se(self, c):
         # sem "se ne": o desvio vai direto para o fim
@@ -186,7 +174,7 @@ class GeradorTAC:
 
             self.desviar_se_falso(c.cond, fim)
             self.bloco(c.bloco)
-            self.emitir_rotulo(fim)
+            self.novaLinhaRotulo(fim)
             return
 
         senao = self.novo_rotulo()
@@ -194,22 +182,22 @@ class GeradorTAC:
 
         self.desviar_se_falso(c.cond, senao)
         self.bloco(c.bloco)
-        self.emitir(f"goto {fim}")          # pula o "se ne"
+        self.novaLinha(f"goto {fim}")          # pula o "se ne"
 
-        self.emitir_rotulo(senao)
+        self.novaLinhaRotulo(senao)
         self.bloco(c.senao)
-        self.emitir_rotulo(fim)
+        self.novaLinhaRotulo(fim)
 
     def dum(self, c):
         inicio = self.novo_rotulo()
         fim = self.novo_rotulo()
 
         # a condição é reavaliada a cada volta, por isso fica depois do rótulo
-        self.emitir_rotulo(inicio)
+        self.novaLinhaRotulo(inicio)
         self.desviar_se_falso(c.cond, fim)
         self.bloco(c.bloco)
-        self.emitir(f"goto {inicio}")
-        self.emitir_rotulo(fim)
+        self.novaLinha(f"goto {inicio}")
+        self.novaLinhaRotulo(fim)
 
     def al(self, c):
         # ordem: init; teste; corpo; atualização; volta ao teste
@@ -220,19 +208,19 @@ class GeradorTAC:
         inicio = self.novo_rotulo()
         fim = self.novo_rotulo()
 
-        self.emitir_rotulo(inicio)
+        self.novaLinhaRotulo(inicio)
         self.desviar_se_falso(c.cond, fim)
         self.bloco(c.bloco)
         self.atribuicao(c.atualiza)
-        self.emitir(f"goto {inicio}")
-        self.emitir_rotulo(fim)
+        self.novaLinha(f"goto {inicio}")
+        self.novaLinhaRotulo(fim)
 
         self.tabela.sair_escopo()
 
     # ---------- expressões: devolvem (endereço, tipo) ----------
 
     def expressao(self, no_expr):
-        """Emite o necessário para calcular a expressão e diz onde o resultado está."""
+        """Adiciona as instruções necessárias para calcular a expressão e diz onde o resultado está."""
 
         # constante: é usada diretamente, sem temporário
         if isinstance(no_expr, Literal):
@@ -245,14 +233,14 @@ class GeradorTAC:
         if isinstance(no_expr, UnOp):
             valor, tipo = self.expressao(no_expr.operando)
             temp = self.novo_temporario()
-            self.emitir(f"{temp} = {OPERADORES_TAC.get(no_expr.op, no_expr.op)}{valor}")
+            self.novaLinha(f"{temp} = {OPERADORES_TAC.get(no_expr.op, no_expr.op)}{valor}")
             return temp, tipo
 
         # operador binário: t = y op z
         if isinstance(no_expr, BinOp):
             esq, direita, tipo_operandos = self.operandos(no_expr)
             temp = self.novo_temporario()
-            self.emitir(f"{temp} = {esq} {OPERADORES_TAC.get(no_expr.op, no_expr.op)} {direita}")
+            self.novaLinha(f"{temp} = {esq} {OPERADORES_TAC.get(no_expr.op, no_expr.op)} {direita}")
 
             # aritmético mantém o tipo dos operandos; relacional e lógico resultam em bolea
             return temp, tipo_operandos if no_expr.op in ARITMETICOS else "bolea"
