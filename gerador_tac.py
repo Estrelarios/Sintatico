@@ -40,11 +40,11 @@ class GeradorTAC:
     def novaLinha(self, instrucao):
         self.instrucoes.append(instrucao)
 
-    def novo_temporario(self):
+    def novoTemporario(self):
         self.temporarios += 1
         return f"t{self.temporarios}"
 
-    def novo_rotulo(self):
+    def novoRotulo(self):
         self.rotulos += 1
         return f"L{self.rotulos}"
 
@@ -54,7 +54,7 @@ class GeradorTAC:
     def converter(self, endereco, origem, destino):
         """Adiciona inttofloat quando um tuta é usado onde se espera um reala."""
         if origem == "tuta" and destino == "reala":
-            temp = self.novo_temporario()
+            temp = self.novoTemporario()
             self.novaLinha(f"{temp} = inttofloat({endereco})")
             return temp
 
@@ -149,12 +149,12 @@ class GeradorTAC:
             self.novaLinha(f"{endereco} = {self.converter(valor[0], valor[1], d.tipo)}")
 
     def atribuicao(self, a):
-        valor, tipo_valor = self.expressao(a.expr)
-        endereco, tipo_destino = self.variavel(a.nome)
+        valor, tipoValor = self.expressao(a.expr)
+        endereco, tipoDestino = self.variavel(a.nome)
 
-        self.novaLinha(f"{endereco} = {self.converter(valor, tipo_valor, tipo_destino)}")
+        self.novaLinha(f"{endereco} = {self.converter(valor, tipoValor, tipoDestino)}")
 
-    def desviar_se_falso(self, cond, rotulo):
+    def desviarSeFalso(self, cond, rotulo):
         """Adiciona o salto para o rótulo quando a condição for falsa."""
 
         # comparação vai direto no desvio: ifFalse x relop y goto L
@@ -170,17 +170,17 @@ class GeradorTAC:
     def se(self, c):
         # sem "se ne": o desvio vai direto para o fim
         if c.senao is None:
-            fim = self.novo_rotulo()
+            fim = self.novoRotulo()
 
-            self.desviar_se_falso(c.cond, fim)
+            self.desviarSeFalso(c.cond, fim)
             self.bloco(c.bloco)
             self.novaLinhaRotulo(fim)
             return
 
-        senao = self.novo_rotulo()
-        fim = self.novo_rotulo()
+        senao = self.novoRotulo()
+        fim = self.novoRotulo()
 
-        self.desviar_se_falso(c.cond, senao)
+        self.desviarSeFalso(c.cond, senao)
         self.bloco(c.bloco)
         self.novaLinha(f"goto {fim}")          # pula o "se ne"
 
@@ -189,12 +189,12 @@ class GeradorTAC:
         self.novaLinhaRotulo(fim)
 
     def dum(self, c):
-        inicio = self.novo_rotulo()
-        fim = self.novo_rotulo()
+        inicio = self.novoRotulo()
+        fim = self.novoRotulo()
 
         # a condição é reavaliada a cada volta, por isso fica depois do rótulo
         self.novaLinhaRotulo(inicio)
-        self.desviar_se_falso(c.cond, fim)
+        self.desviarSeFalso(c.cond, fim)
         self.bloco(c.bloco)
         self.novaLinha(f"goto {inicio}")
         self.novaLinhaRotulo(fim)
@@ -205,11 +205,11 @@ class GeradorTAC:
 
         self.comando(c.init)
 
-        inicio = self.novo_rotulo()
-        fim = self.novo_rotulo()
+        inicio = self.novoRotulo()
+        fim = self.novoRotulo()
 
         self.novaLinhaRotulo(inicio)
-        self.desviar_se_falso(c.cond, fim)
+        self.desviarSeFalso(c.cond, fim)
         self.bloco(c.bloco)
         self.atribuicao(c.atualiza)
         self.novaLinha(f"goto {inicio}")
@@ -219,43 +219,43 @@ class GeradorTAC:
 
     # ---------- expressões: devolvem (endereço, tipo) ----------
 
-    def expressao(self, no_expr):
+    def expressao(self, noExpr):
         """Adiciona as instruções necessárias para calcular a expressão e diz onde o resultado está."""
 
         # constante: é usada diretamente, sem temporário
-        if isinstance(no_expr, Literal):
-            return literal_tac(no_expr), no_expr.tipo
+        if isinstance(noExpr, Literal):
+            return literalTac(noExpr), noExpr.tipo
 
-        if isinstance(no_expr, Var):
-            return self.variavel(no_expr.nome)
+        if isinstance(noExpr, Var):
+            return self.variavel(noExpr.nome)
 
         # operador unário: t = op y
-        if isinstance(no_expr, UnOp):
-            valor, tipo = self.expressao(no_expr.operando)
-            temp = self.novo_temporario()
-            self.novaLinha(f"{temp} = {OPERADORES_TAC.get(no_expr.op, no_expr.op)}{valor}")
+        if isinstance(noExpr, UnOp):
+            valor, tipo = self.expressao(noExpr.operando)
+            temp = self.novoTemporario()
+            self.novaLinha(f"{temp} = {OPERADORES_TAC.get(noExpr.op, noExpr.op)}{valor}")
             return temp, tipo
 
         # operador binário: t = y op z
-        if isinstance(no_expr, BinOp):
-            esq, direita, tipo_operandos = self.operandos(no_expr)
-            temp = self.novo_temporario()
-            self.novaLinha(f"{temp} = {esq} {OPERADORES_TAC.get(no_expr.op, no_expr.op)} {direita}")
+        if isinstance(noExpr, BinOp):
+            esq, direita, tipoOperandos = self.operandos(noExpr)
+            temp = self.novoTemporario()
+            self.novaLinha(f"{temp} = {esq} {OPERADORES_TAC.get(noExpr.op, noExpr.op)} {direita}")
 
             # aritmético mantém o tipo dos operandos; relacional e lógico resultam em bolea
-            return temp, tipo_operandos if no_expr.op in ARITMETICOS else "bolea"
+            return temp, tipoOperandos if noExpr.op in ARITMETICOS else "bolea"
 
-        raise ValueError(f"expressão não suportada: {type(no_expr).__name__}")
+        raise ValueError(f"expressão não suportada: {type(noExpr).__name__}")
 
-    def operandos(self, no_expr):
+    def operandos(self, noExpr):
         """Calcula os dois lados e converte para o mesmo tipo. Devolve (esq, dir, tipo)."""
-        esq, tipo_esq = self.expressao(no_expr.esq)
-        direita, tipo_dir = self.expressao(no_expr.dir)
+        esq, tipoEsq = self.expressao(noExpr.esq)
+        direita, tipoDir = self.expressao(noExpr.dir)
 
         # basta um lado reala para a operação ser feita em reala
-        tipo = "reala" if "reala" in (tipo_esq, tipo_dir) else tipo_esq
+        tipo = "reala" if "reala" in (tipoEsq, tipoDir) else tipoEsq
 
-        return self.converter(esq, tipo_esq, tipo), self.converter(direita, tipo_dir, tipo), tipo
+        return self.converter(esq, tipoEsq, tipo), self.converter(direita, tipoDir, tipo), tipo
 
     # ---------- saída ----------
 
@@ -277,7 +277,7 @@ class GeradorTAC:
             arquivo.write("".join(f"{instrucao}\n" for instrucao in self.instrucoes))
 
 
-def literal_tac(literal):
+def literalTac(literal):
     """Escreve uma constante da Esperanta no formato do TAC."""
     if literal.tipo == "bolea":
         return "true" if literal.valor == "vere" else "false"
@@ -289,12 +289,12 @@ def literal_tac(literal):
     return literal.valor        # números não mudam
 
 
-def gerar_arquivo(caminho, saida):
+def gerarArquivo(caminho, saida):
     """Roda o front end e, se não houver erros, gera, imprime e salva o TAC."""
-    raiz, erros_lex, erros_sint, avisos_panico = analisador_sintatico(caminho)
-    imprimir_front(erros_lex, erros_sint, avisos_panico)
+    raiz, errosLex, errosSint, avisosPanico = analisador_sintatico(caminho)
+    imprimir_front(errosLex, errosSint, avisosPanico)
 
-    if erros_lex or erros_sint:
+    if errosLex or errosSint:
         print("\nTAC não gerado: corrija os erros léxicos/sintáticos.")
         return False
 
@@ -321,5 +321,5 @@ def gerar_arquivo(caminho, saida):
 if __name__ == "__main__":
     args = sys.argv[1:]
 
-    gerar_arquivo(args[0] if args else "teste_valido.esp",
+    gerarArquivo(args[0] if args else "teste_valido.esp",
                   args[1] if len(args) > 1 else "output/codigo_tac.txt")
