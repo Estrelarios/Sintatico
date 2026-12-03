@@ -23,12 +23,12 @@ precipa() {
     }
 
     // laco condicional
-    dum (x < 10) {
+    dum (x < 4) {
         x = x + 1;
     }
 
     // laco contado
-    al (tuta t = 0; t < -10; t = t + 1) {
+    al (tuta t = 0; t < -4; t = t + 1) {
         elijero(t);
     }
 }
