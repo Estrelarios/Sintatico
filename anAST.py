@@ -1,17 +1,15 @@
-"""AST da linguagem Esperanta e conversão da árvore de derivação (anSintatico.No) em AST.
-
-A árvore de derivação contém todos os não-terminais auxiliares (LISTACOMANDOS,
-EXPRESSAOLOGICALINHA, ...). A AST descarta esse ruído e deixa só a estrutura
-relevante para o analisador semântico. Todo nó guarda `linha` para mensagens de erro.
-"""
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional
+
+
+
+# Aqui cada dataclass representa um tipo de nó da AST
 
 
 # ---------- nós da estrutura do programa ----------
 
 # raiz da árvore: o conteúdo de precipa() { ... }
-@dataclass
+@dataclass  # dataclass evita ter q ficar criando init pra tudo, tipo uma struct do C pra usar com classe pelo q entendi
 class Programa:
     comandos: List["object"]
     linha: int = 0
@@ -346,7 +344,3 @@ def imprimir_ast(n, recuo=0):
             if isinstance(v, list) or hasattr(v, "__dataclass_fields__"):
                 print(f"{pad}  .{k}:")
                 imprimir_ast(v, recuo + 2)
-
-    # campo opcional ausente: nada a imprimir
-    elif n is None:
-        pass
