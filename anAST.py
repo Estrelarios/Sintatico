@@ -4,7 +4,7 @@ from typing import List, Optional, Union
 # Aqui cada dataclass representa um tipo de nó da AST
 
 # nós que podem aparecer onde se espera uma expressão
-# (entre aspas porque as classes são definidas mais abaixo)
+    # (entre aspas porque as classes são definidas mais abaixo)
 Expressao = Union["BinOp", "UnOp", "Literal", "Var"] # cuidar com "expressao" da gramatica 
 
 # nós que representam um comando
@@ -13,14 +13,14 @@ Comando = Union["Declaracao", "Atribuicao", "Se", "Dum", "Al", "Eniro", "Elijero
 
 # ---------- nós da estrutura do programa ----------
 
-# raiz da árvore: o conteúdo de precipa() { ... }
+# raiz da árvore: precipa() { ... }
 @dataclass  # dataclass evita ter q ficar criando init pra tudo, tipo uma struct do C pra usar com classe pelo q entendi
 class Programa:
     comandos: List[Comando]
     linha: int = 0
 
 
-# trecho entre chaves, que abre um escopo próprio
+# trecho entre chaves -> abre um escopo próprio
 @dataclass
 class Bloco:
     comandos: List[Comando]
@@ -29,7 +29,9 @@ class Bloco:
 
 # ---------- nós de comandos ----------
 
-# tuta x = 0;  (init é None quando não há valor inicial)
+# tuta x = 0;  
+# ou 
+# tuta = x (init é None quando não há valor inicial)
 @dataclass
 class Declaracao:
     tipo: str
@@ -46,7 +48,8 @@ class Atribuicao:
     linha: int = 0
 
 
-# se (cond) { } se ne { }  (senao é None quando não há "se ne")
+# se (cond) { } se ne { }  (senao vira None quando não é declarado)
+# if / if else
 @dataclass
 class Se:
     cond: Expressao
@@ -56,6 +59,7 @@ class Se:
 
 
 # dum (cond) { }
+# while
 @dataclass
 class Dum:
     cond: Expressao
@@ -64,6 +68,7 @@ class Dum:
 
 
 # al (init; cond; atualiza) { }
+# for
 @dataclass
 class Al:
     init: Union["Declaracao", "Atribuicao"]
@@ -74,6 +79,7 @@ class Al:
 
 
 # eniro(x);  entrada
+# scanf
 @dataclass
 class Eniro:
     nome: str
@@ -81,6 +87,7 @@ class Eniro:
 
 
 # elijero(x);  saída
+# printf
 @dataclass
 class Elijero:
     nome: str
@@ -128,8 +135,9 @@ TIPO_LITERAL = {"num_int": "tuta", "num_real": "reala", "caractere": "karaktero"
 
 
 def filho_de(no, simbolo):
-    """Primeiro filho com o símbolo dado."""
-    for filho in no.filhos:
+    """ Devolve o primeiro filho direto do nó que tenha o simbolo buscado"""
+
+    for filho in no.filhos: # passa por todos os filhos ate achar
         if filho.simbolo == simbolo:
             return filho
 
@@ -137,34 +145,43 @@ def filho_de(no, simbolo):
 
 
 def linha_de(no):
-    """Linha do primeiro token folha dentro do nó."""
-    # folha: o próprio nó tem o token
+    """ 
+    Descobre a linha do código-fonte onde começa um nó da árvore de derivação;
+    Serve pro semântico saber onde apontar os erros
+    
+    """
+
+    # se o nó é folha ja tem o tokenes
     if no.token is not None:
         return no.token.linha
 
     # nó interno: procura nos filhos, da esquerda para a direita
     for filho in no.filhos:
-        l = linha_de(filho)
-        if l:
-            return l
+        
+        linha = linha_de(filho)
+        if linha: 
+            return linha
 
-    # produção vazia (ε): não há token
+    # produção vazia (ε): não tem token
     return 0
 
 
 # ---------- conversão: programa e comandos ----------
 
 def construir_ast(raiz):
-    """Ponto de entrada: recebe a raiz da árvore de derivação e devolve a AST."""
+    # init da estrutura, cria e retorna a raiz
     return programa(raiz)
 
 
 def programa(no):
+    # simbolo inicial da gramatica
+
     return Programa(lista(filho_de(no, "LISTACOMANDOS")), linha_de(no))
 
 
 def lista(no):
     """LISTACOMANDOS -> COMANDO LISTACOMANDOS | ε (iterativo)."""
+
     comandos = []
 
     # sem filhos significa que chegou na produção vazia
@@ -176,10 +193,14 @@ def lista(no):
 
 
 def bloco(no):
+    """ BLOCO -> { LISTACOMANDOS } """
+
     return Bloco(lista(filho_de(no, "LISTACOMANDOS")), linha_de(no))
 
 
 def comando(no):
+    # tendi nao
+
     # COMANDO tem um único filho, que diz qual é o comando
     filho = no.filhos[0]
 
@@ -206,14 +227,14 @@ def declaracao(no):
     # o valor inicial é opcional: só existe se houver '=' EXPRESSAO
     init = expressao(filho_de(resto, "EXPRESSAO")) if any(f.simbolo == "EXPRESSAO" for f in resto.filhos) else None
 
-    id_tok = filho_de(no, "id").token
-    return Declaracao(tipo(no), id_tok.lexema, init, id_tok.linha)
+    id_token = filho_de(no, "id").token
+    return Declaracao(tipo(no), id_token.lexema, init, id_token.linha)
 
 
 def atribuicao(no):
-    # também usada para ALATUALIZA, que tem a mesma forma sem o ';'
-    id_tok = filho_de(no, "id").token
-    return Atribuicao(id_tok.lexema, expressao(filho_de(no, "EXPRESSAO")), id_tok.linha)
+    # também usada para ALATUALIZA (iterador do i no for), que tem a mesma forma sem o ';'
+    id_token = filho_de(no, "id").token
+    return Atribuicao(id_token.lexema, expressao(filho_de(no, "EXPRESSAO")), id_token.linha)
 
 
 def se(no):
@@ -229,14 +250,16 @@ def dum(no):
 
 
 def alinit(no):
-    id_tok = filho_de(no, "id").token
+    #  init do for
+
+    id_token = filho_de(no, "id").token
     expr = expressao(filho_de(no, "EXPRESSAO"))
 
     # com TIPO o init declara uma variável; sem TIPO apenas atribui
     if any(f.simbolo == "TIPO" for f in no.filhos):
-        return Declaracao(tipo(no), id_tok.lexema, expr, id_tok.linha)
+        return Declaracao(tipo(no), id_token.lexema, expr, id_token.linha)
 
-    return Atribuicao(id_tok.lexema, expr, id_tok.linha)
+    return Atribuicao(id_token.lexema, expr, id_token.linha)
 
 
 def al(no):
@@ -253,18 +276,18 @@ def al(no):
 # ---------- conversão: expressões ----------
 
 def expressao(no):
-    """Despacha pelos níveis EXPRESSAO > LOGICA > RELACIONAL > ARITMETICA > TERMO > FATOR."""
-    s = no.simbolo
+    """Manda processar respeitando a prioridade EXPRESSAO > LOGICA > RELACIONAL > ARITMETICA > TERMO > FATOR."""
+    simbolo = no.simbolo
 
-    if s == "EXPRESSAO":
+    if simbolo == "EXPRESSAO":
         return expressao(no.filhos[0])
 
     # nível lógico: e, au
-    if s == "EXPRESSAOLOGICA":
+    if simbolo == "EXPRESSAOLOGICA":
         return cadeia(no.filhos[0], no.filhos[1], expressao)
 
     # nível relacional: no máximo um operador (não encadeia)
-    if s == "EXPRESSAORELACIONAL":
+    if simbolo == "EXPRESSAORELACIONAL":
         esq = expressao(no.filhos[0])
         linha = no.filhos[1]
 
@@ -275,21 +298,21 @@ def expressao(no):
         return BinOp(op.lexema, esq, expressao(linha.filhos[1]), op.linha)
 
     # nível aditivo: +, -
-    if s == "EXPRESSAOARITMETICA":
+    if simbolo == "EXPRESSAOARITMETICA":
         return cadeia(no.filhos[0], no.filhos[1], expressao)
 
     # nível multiplicativo: *, /
-    if s == "TERMO":
+    if simbolo == "TERMO":
         return cadeia(no.filhos[0], no.filhos[1], expressao)
 
-    if s == "FATOR":
+    if simbolo == "FATOR":
         return fator(no)
 
-    raise ValueError(s)
+    raise ValueError(simbolo)
 
 
 def cadeia(primeiro, resto, conv):
-    """Dobra à esquerda: X -> A X' ; X' -> op A X' | ε  (associatividade à esquerda)."""
+    """ Monta uma sequencia de operações de mesma precedencia, LL(1) nao permite recursao a esquerda entao assim funciona """
     esq = conv(primeiro)
 
     while resto.filhos:
@@ -305,43 +328,51 @@ def cadeia(primeiro, resto, conv):
 
 
 def fator(no):
-    f = no.filhos
+    """
+    FATOR -> '-' FATOR | 'ne' FATOR | '(' EXPRESSAO ')'
+       | <id> | <num_int> | <num_real> | <caractere> | 'vere' | 'malvere'
+    
+    """
+    filhos = no.filhos
 
     # um único filho: variável ou literal
-    if len(f) == 1:
-        t = f[0].token
+    if len(filhos) == 1:
+        token = filhos[0].token
 
-        if t.tipo == "id":
-            return Var(t.lexema, t.linha)
+        if token.tipo == "id":
+            return Var(token.lexema, token.linha)
 
-        if t.tipo in TIPO_LITERAL:
-            return Literal(TIPO_LITERAL[t.tipo], t.lexema, t.linha)
+        if token.tipo in TIPO_LITERAL:
+            return Literal(TIPO_LITERAL[token.tipo], token.lexema, token.linha)
 
-        return Literal("bolea", t.lexema, t.linha)   # vere / malvere
+        return Literal("bolea", token.lexema, token.linha)   # vere / malvere
 
     # '(' EXPRESSAO ')': os parênteses não viram nó
-    if f[0].simbolo == "(":
-        return expressao(f[1])
+    if filhos[0].simbolo == "(":
+        return expressao(filhos[1])
 
     # '-' FATOR  |  'ne' FATOR
-    return UnOp(f[0].token.lexema, fator(f[1]), f[0].token.linha)
+    return UnOp(filhos[0].token.lexema, fator(filhos[1]), filhos[0].token.linha)
 
 
-# ---------- impressão (depuração) ----------
+# ---------- impressão (--ast) ----------
 
 def imprimir_ast(n, recuo=0):
     pad = "  " * recuo
 
     # lista de comandos: imprime um por um no mesmo nível
     if isinstance(n, list):
+
         for x in n:
             imprimir_ast(x, recuo)
 
     # nó da AST
     elif hasattr(n, "__dataclass_fields__"):
+
         # campos simples (textos) aparecem na mesma linha do nome do nó
         simples = {k: v for k, v in vars(n).items()
                    if k != "linha" and not (isinstance(v, list) or hasattr(v, "__dataclass_fields__"))}
+        
         print(f"{pad}{type(n).__name__} {simples if simples else ''}")
 
         # campos que são nós ou listas são impressos abaixo, com mais recuo
