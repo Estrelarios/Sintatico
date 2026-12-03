@@ -151,7 +151,7 @@ def linha_de(no):
     
     """
 
-    # se o nó é folha ja tem o tokenes
+    # se o nó é folha ja tem o token
     if no.token is not None:
         return no.token.linha
 
